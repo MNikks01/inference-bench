@@ -1,0 +1,93 @@
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  stop_grace_period: 20s
+
+x-api: &api
+  <<: *hardened
+  build: { context: ., dockerfile: apps/api/Dockerfile }
+  depends_on:
+    postgres: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: bench
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *api
+    environment:
+      DATABASE_URL: postgres://bench:${POSTGRES_PASSWORD}@postgres:5432/bench
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      RUN_RATE_LIMIT_PER_MINUTE: ${RUN_RATE_LIMIT_PER_MINUTE:-10}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      <<: &providers
+        TOGETHER_API_KEY: ${TOGETHER_API_KEY:-}
+        FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
+        GROQ_API_KEY: ${GROQ_API_KEY:-}
+        OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+        ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+        MOCK_PROVIDER_URL: ${MOCK_PROVIDER_URL:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      APP_ENV: ${APP_ENV:-development}
+      GIT_SHA: ${GIT_SHA:-}
+    ports: ["${API_PORT:-3000}:3000"]
+
+  worker:
+    <<: *api
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgres://bench:${POSTGRES_PASSWORD}@postgres:5432/bench
+      <<: *providers
+      JUDGE_MODEL: ${JUDGE_MODEL:-claude-opus-5-5}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      APP_ENV: ${APP_ENV:-development}
+      GIT_SHA: ${GIT_SHA:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9091/healthz"]
+      interval: 30s
+
+  # OpenAI-compatible mock provider for demos and CI: docker compose --profile demo up, with MOCK_PROVIDER_URL=http://mock-provider:8000/v1
+  mock-provider:
+    <<: *hardened
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    profiles: [demo]
+    command: ["node", "dist/dev/mock-provider.js"]
+    environment:
+      PORT: "8000"
+      MOCK_LATENCY_MS: ${MOCK_LATENCY_MS:-60}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 5s
+
+  web:
+    <<: *hardened
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    environment:
+      API_URL: http://api:3000
+    ports: ["${WEB_PORT:-3001}:3001"]
+    tmpfs: [/app/apps/web/.next/cache]
+    depends_on:
+      api: { condition: service_healthy }
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    volumes: ["./ops/prometheus:/etc/prometheus:ro"]
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
+    depends_on: [api, worker]
+
+volumes:
+  pgdata:

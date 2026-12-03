@@ -1,0 +1,19 @@
+{
+  "together": {
+    "meta-llama/Llama-3.3-70B-Instruct-Turbo": { "inputPerMTok": 0.88, "outputPerMTok": 0.88 },
+    "Qwen/Qwen2.5-72B-Instruct-Turbo": { "inputPerMTok": 1.2, "outputPerMTok": 1.2 }
+  },
+  "fireworks": {
+    "accounts/fireworks/models/llama-v3p3-70b-instruct": { "inputPerMTok": 0.9, "outputPerMTok": 0.9 }
+  },
+  "groq": {
+    "llama-3.3-70b-versatile": { "inputPerMTok": 0.59, "outputPerMTok": 0.79 }
+  },
+  "openai": {
+    "gpt-4o-mini": { "inputPerMTok": 0.15, "outputPerMTok": 0.6 }
+  },
+  "mock": {
+    "mock-fast": { "inputPerMTok": 0.2, "outputPerMTok": 0.4 },
+    "mock-slow": { "inputPerMTok": 1, "outputPerMTok": 2 }
+  }
+}
