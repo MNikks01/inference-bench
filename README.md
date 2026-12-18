@@ -2,6 +2,8 @@
 
 Benchmarks open-model inference providers on the same prompts. It measures latency, time to first token, throughput and cost per provider and model, has Claude grade each answer, re-runs on a schedule and publishes the results.
 
+![inference-bench demo](docs/demo.gif)
+
 ## Features
 
 - **Provider adapters** for Together, Fireworks, Groq and OpenAI. All four speak the OpenAI-compatible streaming API. A provider is offered only when its key is set. A local `mock` provider (fast, slow, flaky and failing models) lets the whole stack run without keys.
