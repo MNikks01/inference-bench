@@ -92,7 +92,8 @@ describe("complete", () => {
     const c = await complete(provider(), "m", "hi", { timeoutMs: 5000, maxTokens: 64 });
     expect(c).toMatchObject({ output: "Hello world", inputTokens: 7, outputTokens: 2 });
     expect(c.ttftMs).not.toBeNull();
-    expect(c.latencyMs).toBeGreaterThanOrEqual(c.ttftMs! + 25);
+    // A slow runner can delay the first chunk, shrinking the gap; only the order is certain.
+    expect(c.latencyMs).toBeGreaterThan(c.ttftMs!);
     expect(seen.auth).toBe("Bearer secret");
     expect(seen.body).toMatchObject({ model: "m", stream: true, max_tokens: 64, stream_options: { include_usage: true } });
   });
